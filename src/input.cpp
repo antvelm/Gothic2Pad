@@ -91,6 +91,7 @@ class Device final : public IDirectInputDevice7A {
     bool keyboard;
     bool reportedState = false, reportedData = false;
     pad::Events events;
+    pad::Chords chords;
     pad::Camera camera;
     LARGE_INTEGER last{}, frequency{};
     HWND gameWindow = nullptr;
@@ -163,6 +164,7 @@ public:
     }
     HRESULT STDMETHODCALLTYPE Unacquire() override {
         events = {};
+        chords = {};
         last = {};
         camera = {};
         return real->Unacquire();
@@ -176,7 +178,7 @@ public:
             reportedState = true;
         }
         if (keyboard && bytes == 256) {
-            auto k = pad::map(settings(), sample());
+            auto k = pad::map(settings(), sample(), chords);
             for (size_t i = 0; i < k.size(); ++i) static_cast<BYTE*>(out)[i] |= k[i];
         } else if (!keyboard && (bytes == sizeof(DIMOUSESTATE) || bytes == sizeof(DIMOUSESTATE2))) {
             auto d = motion();
@@ -213,7 +215,7 @@ public:
             }
         }
         const DWORD now = GetTickCount();
-        if (keyboard) events.update(pad::map(settings(), sample()), now);
+        if (keyboard) events.update(pad::map(settings(), sample(), chords), now);
         else if (!events.count) {
             auto d = motion();
             if (d.x) events.append(DIMOFS_X, DWORD(d.x), now);

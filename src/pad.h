@@ -11,12 +11,12 @@ using Keys = std::array<BYTE, 256>;
 enum Binding {
     A, B, X, Y, LB, RB, LT, RT, RTExtra, View, Menu, LS, RS,
     Forward, Back, StrafeLeft, StrafeRight,
-    QuickUp, QuickLeft, QuickRight, QuickDown, Count
+    QuickUp, QuickLeft, QuickRight, QuickDown, QuickX, QuickY, Melee, Ranged, Count
 };
 inline constexpr const char* names[Count] = {
     "A","B","X","Y","LB","RB","LT","RT","RTExtra","View","Menu","LS","RS",
     "Forward","Back","StrafeLeft","StrafeRight",
-    "QuickUp","QuickLeft","QuickRight","QuickDown"
+    "QuickUp","QuickLeft","QuickRight","QuickDown","QuickX","QuickY","Melee","Ranged"
 };
 
 struct Settings {
@@ -25,21 +25,43 @@ struct Settings {
     int speedX = 1400, speedY = 950;
     bool invert = false, enabled = true, centerWindow = false;
     BYTE key[Count] = {
-        DIK_LCONTROL, DIK_ESCAPE, DIK_SPACE, DIK_LALT, DIK_LSHIFT, DIK_RETURN,
+        DIK_RETURN, DIK_ESCAPE, DIK_SPACE, DIK_LALT, DIK_LSHIFT, DIK_LCONTROL,
         DIK_LCONTROL, DIK_LCONTROL, DIK_UP, DIK_TAB, DIK_ESCAPE, DIK_X, DIK_F,
-        DIK_UP, DIK_DOWN, DIK_A, DIK_D, DIK_M, DIK_N, DIK_B, DIK_H
+        DIK_UP, DIK_DOWN, DIK_A, DIK_D, DIK_M, DIK_LEFT, DIK_RIGHT, DIK_H,
+        DIK_N, DIK_B, DIK_1, DIK_2
     };
 };
 
-inline Keys map(const Settings& s, const XINPUT_GAMEPAD& p) {
+// Choose the binding on button-down and keep it through release. Lifting
+// LB before a menu arrow must not switch weapons.
+struct Chords {
+    WORD previous = 0, shortcuts = 0;
+    bool walking = false;
+    void update(WORD buttons) {
+        constexpr WORD eligible = XINPUT_GAMEPAD_X | XINPUT_GAMEPAD_Y |
+            XINPUT_GAMEPAD_DPAD_UP | XINPUT_GAMEPAD_DPAD_DOWN |
+            XINPUT_GAMEPAD_DPAD_LEFT | XINPUT_GAMEPAD_DPAD_RIGHT;
+        shortcuts &= buttons;
+        if (buttons & XINPUT_GAMEPAD_LEFT_SHOULDER) {
+            if (!(previous & XINPUT_GAMEPAD_LEFT_SHOULDER)) walking = true;
+            shortcuts |= WORD(buttons & ~previous & eligible);
+            if (shortcuts) walking = false;
+        } else walking = false;
+        previous = buttons;
+    }
+};
+
+inline Keys map(const Settings& s, const XINPUT_GAMEPAD& p, Chords& chords) {
     Keys keys{};
     auto press = [&](BYTE code) { if (code) keys[code] = 0x80; };
     auto bind = [&](Binding b) { press(s.key[b]); };
     const WORD buttons = p.wButtons;
+    chords.update(buttons);
+    const WORD quick = chords.shortcuts;
     if (buttons & XINPUT_GAMEPAD_A) bind(A);
     if (buttons & XINPUT_GAMEPAD_B) bind(B);
-    if (buttons & XINPUT_GAMEPAD_X) bind(X);
-    if (buttons & XINPUT_GAMEPAD_Y) bind(Y);
+    if (buttons & XINPUT_GAMEPAD_X) bind((quick & XINPUT_GAMEPAD_X) ? QuickX : X);
+    if (buttons & XINPUT_GAMEPAD_Y) bind((quick & XINPUT_GAMEPAD_Y) ? QuickY : Y);
     if (buttons & XINPUT_GAMEPAD_RIGHT_SHOULDER) bind(RB);
     if (buttons & XINPUT_GAMEPAD_START) bind(Menu);
     if (buttons & XINPUT_GAMEPAD_BACK) bind(View);
@@ -50,12 +72,14 @@ inline Keys map(const Settings& s, const XINPUT_GAMEPAD& p) {
         bind(RT);
         bind(RTExtra);
     }
-    const bool quick = (buttons & XINPUT_GAMEPAD_LEFT_SHOULDER) != 0;
-    if (quick && !(buttons & 0x0f)) bind(LB);
-    if (buttons & XINPUT_GAMEPAD_DPAD_UP) press(quick ? s.key[QuickUp] : DIK_UP);
-    if (buttons & XINPUT_GAMEPAD_DPAD_LEFT) press(quick ? s.key[QuickLeft] : DIK_LEFT);
-    if (buttons & XINPUT_GAMEPAD_DPAD_RIGHT) press(quick ? s.key[QuickRight] : DIK_RIGHT);
-    if (buttons & XINPUT_GAMEPAD_DPAD_DOWN) press(quick ? s.key[QuickDown] : DIK_DOWN);
+    if (chords.walking) bind(LB);
+    auto direction = [&](WORD bit, Binding shortcut, BYTE normal) {
+        if (buttons & bit) press((quick & bit) ? s.key[shortcut] : normal);
+    };
+    direction(XINPUT_GAMEPAD_DPAD_UP,QuickUp,DIK_UP);
+    direction(XINPUT_GAMEPAD_DPAD_LEFT,QuickLeft,s.key[Melee]);
+    direction(XINPUT_GAMEPAD_DPAD_RIGHT,QuickRight,s.key[Ranged]);
+    direction(XINPUT_GAMEPAD_DPAD_DOWN,QuickDown,DIK_DOWN);
 
     // Keep diagonals, but avoid sideways steps near the cardinal axes.
     const double x = p.sThumbLX / 32768., y = p.sThumbLY / 32768.;
@@ -101,8 +125,12 @@ struct Events {
         auto edge = [&](int i) {
             if (now[i] != virtualKeys[i] && !physical[i]) append(i, now[i], time);
         };
+        // Release walk before a shortcut is pressed.
+        if (!now[DIK_LSHIFT]) edge(DIK_LSHIFT);
         if (now[DIK_LCONTROL]) edge(DIK_LCONTROL);
-        for (int i = 1; i < 256; ++i) if (i != DIK_LCONTROL) edge(i);
+        for (int i = 1; i < 256; ++i)
+            if (i != DIK_LCONTROL && i != DIK_LSHIFT) edge(i);
+        if (now[DIK_LSHIFT]) edge(DIK_LSHIFT);
         if (!now[DIK_LCONTROL]) edge(DIK_LCONTROL);
         virtualKeys = now;
     }

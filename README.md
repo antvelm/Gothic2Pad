@@ -11,7 +11,7 @@ WASD strafing and mouse input enabled.
    multiple DirectInput wrappers.
 2. Copy the **32-bit** `dinput.dll` and `Gothic2Pad.ini` from your build into
    the game's `System` directory beside `Gothic2.exe`.
-3. Start the game normally and focus its window. Use the D-pad and RB in
+3. Start the game normally and focus its window. Use the D-pad and A in
    menus. If the controller was off, the mod will pick it up after connection.
 
 No separate launcher is needed. The mod leaves saves and game data alone.
@@ -23,19 +23,26 @@ Remove those two files to uninstall. You can also remove `Gothic2Pad.log`.
 |---|---|---|
 | Left stick | Move and strafe | Up, Down, A, D |
 | Right stick | Turn and look | Relative mouse motion |
-| D-pad | Navigate or turn | Arrows |
-| RB | Confirm menu choice or lock target | Enter |
+| D-pad up / down | Navigate menus | Up / Down |
+| D-pad left | Draw or sheathe the equipped melee weapon | 1 |
+| D-pad right | Draw or put away the equipped ranged weapon | 2 |
+| LB + D-pad left / right | Navigate horizontally or adjust sliders | Left / Right |
+| A | Confirm menu choice or lock target | Enter |
 | B or Menu | Back or pause | Esc |
-| A or LT | Interact, take an item or hold an enemy in focus | Ctrl |
+| RB or LT | Interact, take an item or hold an enemy in focus | Ctrl |
 | RT | Forward attack with a weapon drawn | Ctrl + Up |
 | LT + left stick | Directional attack or parry | Ctrl + arrows |
-| X | Draw or put away weapon | Space |
+| X | Draw or sheathe the current weapon. Hold to keep Space down for the hotkey display | Space |
 | Y | Jump, climb or dive | Alt |
 | View | Inventory | Tab |
 | LB | Walk | Shift |
 | Left / right stick click | Sneak / first person | X / F |
-| LB + D-pad up / left / right / down | Map / journal / status / heal | M / N / B / H |
+| LB + D-pad up / down | Map / heal | M / H |
+| LB + X / Y | Journal / status | N / B |
 
+Tap left or right directly for weapons. To adjust a slider, hold LB
+first, then press left or right. Either release order works.
+The game controls what appears when you press Space.
 With a melee weapon drawn, hold LT and push left or right to swing, or
 down to parry. Quick heal needs the game's potion hotkeys enabled. The
 game still displays its own keyboard prompts.
